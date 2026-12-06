@@ -70,7 +70,7 @@ interface PengawasPageProps {
 
 type TeacherTab = 'monitoring' | 'exams' | 'settings';
 
-const OWNER_ADMIN_EMAIL = 'hensempapa.0202@gmail.com';
+const OWNER_ADMIN_EMAILS = ['hensempapa.0202@gmail.com', 'hemsempapa.0202@gmail.com'];
 
 export function PengawasPage({ settings }: PengawasPageProps) {
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -176,7 +176,7 @@ export function PengawasPage({ settings }: PengawasPageProps) {
       setCheckingRole(true);
       try {
         const email = (authUser.email || '').toLowerCase();
-        if (email === OWNER_ADMIN_EMAIL) {
+        if (OWNER_ADMIN_EMAILS.includes(email)) {
           if (active) setIsAuthorizedTeacher(true);
           return;
         }
@@ -1658,7 +1658,7 @@ export function PengawasPage({ settings }: PengawasPageProps) {
             <div className="border border-slate-200 rounded-lg divide-y divide-slate-100">
               <div className="px-3.5 py-2.5 flex items-center justify-between text-xs bg-slate-50">
                 <div>
-                  <p className="font-bold text-slate-900">{OWNER_ADMIN_EMAIL}</p>
+                  <p className="font-bold text-slate-900">{OWNER_ADMIN_EMAILS[0]}</p>
                   <p className="text-slate-500">Admin Utama Sekolah</p>
                 </div>
                 <span className="text-emerald-700 font-semibold">Aktif</span>

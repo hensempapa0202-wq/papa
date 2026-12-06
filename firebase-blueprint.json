@@ -1,0 +1,410 @@
+{
+  "entities": {
+    "SchoolSettings": {
+      "title": "SchoolSettings",
+      "description": "Konfigurasi identitas sekolah, tahun pelajaran, logo opsional, dan daftar kelas yang dapat dipilih peserta.",
+      "type": "object",
+      "properties": {
+        "schoolName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Nama sekolah penyelenggara ujian."
+        },
+        "academicYear": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "description": "Tahun pelajaran aktif."
+        },
+        "examTitlePrefix": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Judul singkat program ujian."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "URL logo sekolah opsional."
+        },
+        "classes": {
+          "type": "array",
+          "description": "Daftar kelas yang tersedia untuk peserta."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir."
+        }
+      },
+      "required": ["schoolName", "academicYear", "examTitlePrefix", "classes", "updatedAt"]
+    },
+    "TeacherProfile": {
+      "title": "TeacherProfile",
+      "description": "Profil akun guru/pengawas yang terverifikasi.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "pengawas"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "TeacherInvite": {
+      "title": "TeacherInvite",
+      "description": "Daftar email guru yang diizinkan mengakses halaman pengawas.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "pengawas"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "displayName", "role", "createdAt"]
+    },
+    "Exam": {
+      "title": "Exam",
+      "description": "Data ujian SAS Online PAI yang dibuat oleh guru.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "targetClasses": {
+          "type": "array",
+          "description": "Daftar kelas sasaran ujian."
+        },
+        "examDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "startTime": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "questionCount": {
+          "type": "number"
+        },
+        "instructions": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "shuffleQuestions": {
+          "type": "boolean"
+        },
+        "shuffleOptions": {
+          "type": "boolean"
+        },
+        "kompleksScoringMode": {
+          "type": "string",
+          "enum": ["all_or_nothing", "partial_proportional"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "active", "ended"]
+        },
+        "endedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "targetClasses",
+        "examDate",
+        "startTime",
+        "durationMinutes",
+        "questionCount",
+        "instructions",
+        "shuffleQuestions",
+        "shuffleOptions",
+        "kompleksScoringMode",
+        "status",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuestionPublic": {
+      "title": "QuestionPublic",
+      "description": "Butir soal ujian tanpa kunci jawaban agar aman dibaca peserta.",
+      "type": "object",
+      "properties": {
+        "order": {
+          "type": "number"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["pg", "pg_kompleks", "benar_salah"]
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "options": {
+          "type": "array",
+          "description": "Daftar pilihan jawaban (id dan teks)."
+        },
+        "weight": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["order", "type", "prompt", "options", "weight", "updatedAt"]
+    },
+    "QuestionAnswerKey": {
+      "title": "QuestionAnswerKey",
+      "description": "Kunci jawaban rahasia untuk setiap soal, hanya dapat dibaca dan diubah guru.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["pg", "pg_kompleks", "benar_salah"]
+        },
+        "correctAnswers": {
+          "type": "array",
+          "description": "Daftar ID opsi yang merupakan kunci jawaban benar."
+        },
+        "weight": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["type", "correctAnswers", "weight", "updatedAt"]
+    },
+    "ExamSession": {
+      "title": "ExamSession",
+      "description": "Sesi pengerjaan ujian milik satu peserta untuk satu ujian tertentu.",
+      "type": "object",
+      "properties": {
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "examTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "studentClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "studentSecret": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "submitted", "timeout", "kicked", "ended_by_teacher"]
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "submittedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kickedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "kickedReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reopenedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "answers": {
+          "type": "object"
+        },
+        "questionOrder": {
+          "type": "array"
+        },
+        "currentIndex": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "maxScore": {
+          "type": "number"
+        },
+        "breakdownByType": {
+          "type": "object"
+        },
+        "gradedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "examId",
+        "examTitle",
+        "studentName",
+        "studentClass",
+        "studentSecret",
+        "status",
+        "startedAt",
+        "lastActivityAt",
+        "answers",
+        "questionOrder",
+        "currentIndex"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Riwayat aktivitas peserta dan tindakan pengawas selama sesi ujian.",
+      "type": "object",
+      "properties": {
+        "event": {
+          "type": "string",
+          "enum": [
+            "entered",
+            "answer_saved",
+            "submitted",
+            "timeout",
+            "kicked",
+            "reopened",
+            "ended_by_teacher",
+            "tab_blur"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "actor": {
+          "type": "string",
+          "enum": ["student", "teacher", "system"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["event", "detail", "actor", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/settings/school": {
+      "schema": { "$ref": "#/entities/SchoolSettings" },
+      "description": "Pengaturan identitas sekolah dan daftar kelas peserta."
+    },
+    "/teachers/{teacherUid}": {
+      "schema": { "$ref": "#/entities/TeacherProfile" },
+      "description": "Profil guru yang memiliki akses halaman pengawas."
+    },
+    "/teacherEmails/{emailKey}": {
+      "schema": { "$ref": "#/entities/TeacherInvite" },
+      "description": "Daftar email guru yang diizinkan masuk sebagai pengawas."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/Exam" },
+      "description": "Daftar paket ujian SAS Online PAI."
+    },
+    "/exams/{examId}/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionPublic" },
+      "description": "Butir soal publik tanpa kunci jawaban."
+    },
+    "/exams/{examId}/answerKeys/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionAnswerKey" },
+      "description": "Kunci jawaban rahasia yang hanya dapat diakses guru."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ExamSession" },
+      "description": "Sesi pengerjaan ujian tiap peserta."
+    },
+    "/sessions/{sessionId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Riwayat aktivitas tidak dapat diubah untuk setiap sesi."
+    }
+  }
+}

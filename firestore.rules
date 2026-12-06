@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isTeacher() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'hensempapa.0202@gmail.com'
+          || exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+          || (
+            request.auth.token.email is string
+            && exists(/databases/$(database)/documents/teacherEmails/$(request.auth.token.email))
+          )
+        );
+    }
+
+    function isExamActive(examId) {
+      return isValidId(examId)
+        && exists(/databases/$(database)/documents/exams/$(examId))
+        && get(/databases/$(database)/documents/exams/$(examId)).data.status == 'active';
+    }
+
+    // --- Validation Blueprints ---
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll(['schoolName', 'academicYear', 'examTitlePrefix', 'classes', 'updatedAt'])
+        && data.keys().hasOnly(['schoolName', 'academicYear', 'examTitlePrefix', 'logoUrl', 'classes', 'updatedAt'])
+        && data.schoolName is string && data.schoolName.size() >= 3 && data.schoolName.size() <= 160
+        && data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 40
+        && data.examTitlePrefix is string && data.examTitlePrefix.size() >= 2 && data.examTitlePrefix.size() <= 100
+        && (!('logoUrl' in data) || data.logoUrl == null || (data.logoUrl is string && data.logoUrl.size() <= 500))
+        && data.classes is list && data.classes.size() >= 1 && data.classes.size() <= 30
+        && data.classes[0] is string && data.classes[0].size() >= 1 && data.classes[0].size() <= 20
+        && data.updatedAt == request.time;
+    }
+
+    function isValidTeacherProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'pengawas']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeacherInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['admin', 'pengawas']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll([
+          'title', 'subject', 'targetClasses', 'examDate', 'startTime',
+          'durationMinutes', 'questionCount', 'instructions',
+          'shuffleQuestions', 'shuffleOptions', 'kompleksScoringMode',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'subject', 'targetClasses', 'examDate', 'startTime',
+          'durationMinutes', 'questionCount', 'instructions',
+          'shuffleQuestions', 'shuffleOptions', 'kompleksScoringMode',
+          'status', 'endedAt', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 80
+        && data.targetClasses is list && data.targetClasses.size() >= 1 && data.targetClasses.size() <= 30
+        && data.targetClasses[0] is string && data.targetClasses[0].size() >= 1 && data.targetClasses[0].size() <= 20
+        && data.examDate is string && data.examDate.size() >= 8 && data.examDate.size() <= 20
+        && data.startTime is string && data.startTime.size() >= 4 && data.startTime.size() <= 10
+        && data.durationMinutes is number && data.durationMinutes >= 1 && data.durationMinutes <= 300
+        && data.questionCount is number && data.questionCount >= 0 && data.questionCount <= 200
+        && data.instructions is string && data.instructions.size() <= 2000
+        && data.shuffleQuestions is bool
+        && data.shuffleOptions is bool
+        && data.kompleksScoringMode in ['all_or_nothing', 'partial_proportional']
+        && data.status in ['draft', 'active', 'ended']
+        && (!('endedAt' in data) || data.endedAt == null || data.endedAt is timestamp)
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isValidQuestionPublic(data) {
+      return data.keys().hasAll(['order', 'type', 'prompt', 'options', 'weight', 'updatedAt'])
+        && data.keys().hasOnly(['order', 'type', 'prompt', 'options', 'weight', 'updatedAt'])
+        && data.order is number && data.order >= 1 && data.order <= 500
+        && data.type in ['pg', 'pg_kompleks', 'benar_salah']
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 3000
+        && data.options is list && data.options.size() >= 2 && data.options.size() <= 8
+        && data.options[0] is map
+        && data.options[0].keys().hasAll(['id', 'text'])
+        && data.options[0].keys().hasOnly(['id', 'text'])
+        && data.options[0].id is string && data.options[0].id.size() >= 1 && data.options[0].id.size() <= 20
+        && data.options[0].text is string && data.options[0].text.size() >= 1 && data.options[0].text.size() <= 1000
+        && data.weight is number && data.weight > 0 && data.weight <= 100
+        && data.updatedAt == request.time;
+    }
+
+    function isValidAnswerKey(data) {
+      return data.keys().hasAll(['type', 'correctAnswers', 'weight', 'updatedAt'])
+        && data.keys().hasOnly(['type', 'correctAnswers', 'weight', 'updatedAt'])
+        && data.type in ['pg', 'pg_kompleks', 'benar_salah']
+        && data.correctAnswers is list && data.correctAnswers.size() >= 1 && data.correctAnswers.size() <= 8
+        && data.correctAnswers[0] is string && data.correctAnswers[0].size() >= 1 && data.correctAnswers[0].size() <= 20
+        && data.weight is number && data.weight > 0 && data.weight <= 100
+        && data.updatedAt == request.time;
+    }
+
+    function isValidSessionShape(data) {
+      return data.keys().hasAll([
+          'examId', 'examTitle', 'studentName', 'studentClass', 'studentSecret',
+          'status', 'startedAt', 'lastActivityAt', 'answers', 'questionOrder', 'currentIndex'
+        ])
+        && data.keys().hasOnly([
+          'examId', 'examTitle', 'studentName', 'studentClass', 'studentSecret',
+          'status', 'startedAt', 'lastActivityAt', 'submittedAt',
+          'kickedAt', 'kickedReason', 'reopenedAt',
+          'answers', 'questionOrder', 'currentIndex',
+          'score', 'maxScore', 'breakdownByType', 'gradedAt'
+        ])
+        && isValidId(data.examId)
+        && data.examTitle is string && data.examTitle.size() >= 1 && data.examTitle.size() <= 160
+        && data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100
+        && data.studentClass is string && data.studentClass.size() >= 1 && data.studentClass.size() <= 20
+        && data.studentSecret is string && data.studentSecret.size() >= 16 && data.studentSecret.size() <= 64
+        && data.studentSecret.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.status in ['in_progress', 'submitted', 'timeout', 'kicked', 'ended_by_teacher']
+        && data.startedAt is timestamp
+        && data.lastActivityAt is timestamp
+        && (!('submittedAt' in data) || data.submittedAt == null || data.submittedAt is timestamp)
+        && (!('kickedAt' in data) || data.kickedAt == null || data.kickedAt is timestamp)
+        && (!('kickedReason' in data) || data.kickedReason == null || (data.kickedReason is string && data.kickedReason.size() <= 300))
+        && (!('reopenedAt' in data) || data.reopenedAt == null || data.reopenedAt is timestamp)
+        && data.answers is map && data.answers.size() <= 200
+        && data.questionOrder is list && data.questionOrder.size() <= 200
+        && data.currentIndex is number && data.currentIndex >= 0 && data.currentIndex <= 200
+        && (!('score' in data) || data.score == null || (data.score is number && data.score >= 0 && data.score <= 10000))
+        && (!('maxScore' in data) || data.maxScore == null || (data.maxScore is number && data.maxScore >= 0 && data.maxScore <= 10000))
+        && (!('breakdownByType' in data) || data.breakdownByType == null || data.breakdownByType is map)
+        && (!('gradedAt' in data) || data.gradedAt == null || data.gradedAt is timestamp);
+    }
+
+    function isValidSessionCreate(data) {
+      return isValidSessionShape(data)
+        && data.status == 'in_progress'
+        && data.startedAt == request.time
+        && data.lastActivityAt == request.time
+        && (!('submittedAt' in data) || data.submittedAt == null)
+        && (!('kickedAt' in data) || data.kickedAt == null)
+        && (!('kickedReason' in data) || data.kickedReason == null)
+        && (!('reopenedAt' in data) || data.reopenedAt == null)
+        && (!('score' in data) || data.score == null)
+        && (!('maxScore' in data) || data.maxScore == null)
+        && (!('breakdownByType' in data) || data.breakdownByType == null)
+        && (!('gradedAt' in data) || data.gradedAt == null);
+    }
+
+    function isValidSessionStudentUpdate(data, prev) {
+      return isValidSessionShape(data)
+        && prev.status == 'in_progress'
+        && data.examId == prev.examId
+        && data.studentName == prev.studentName
+        && data.studentClass == prev.studentClass
+        && data.studentSecret == prev.studentSecret
+        && data.startedAt == prev.startedAt
+        && data.lastActivityAt == request.time
+        && data.status in ['in_progress', 'submitted', 'timeout']
+        && (
+          (data.status == 'in_progress' && (!('submittedAt' in data) || data.submittedAt == null))
+          || (data.status in ['submitted', 'timeout'] && data.submittedAt == request.time)
+        );
+    }
+
+    function isValidSessionTeacherUpdate(data, prev) {
+      return isValidSessionShape(data)
+        && data.examId == prev.examId
+        && data.startedAt == prev.startedAt;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['event', 'detail', 'actor', 'createdAt'])
+        && data.keys().hasOnly(['event', 'detail', 'actor', 'createdAt'])
+        && data.event in ['entered', 'answer_saved', 'submitted', 'timeout', 'kicked', 'reopened', 'ended_by_teacher', 'tab_blur']
+        && data.detail is string && data.detail.size() <= 300
+        && data.actor in ['student', 'teacher', 'system']
+        && data.createdAt == request.time;
+    }
+
+    // --- Collection Rules ---
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'school';
+      allow list: if false;
+      allow create, update: if isTeacher() && settingId == 'school' && isValidSchoolSettings(incoming());
+      allow delete: if false;
+    }
+
+    match /teachers/{teacherUid} {
+      allow get: if isSignedIn() && (request.auth.uid == teacherUid || isTeacher());
+      allow list: if isTeacher();
+      allow create: if isTeacher() && isValidId(teacherUid) && isValidTeacherProfile(incoming()) && incoming().uid == teacherUid;
+      allow update: if isTeacher() && isValidId(teacherUid) && isValidTeacherProfile(incoming()) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt;
+      allow delete: if isTeacher() && isValidId(teacherUid);
+    }
+
+    match /teacherEmails/{emailKey} {
+      allow get: if isTeacher() || (isSignedIn() && request.auth.token.email_verified == true && request.auth.token.email == emailKey);
+      allow list: if isTeacher();
+      allow create: if isTeacher() && emailKey.size() >= 3 && emailKey.size() <= 160 && isValidTeacherInvite(incoming()) && incoming().email == emailKey;
+      allow update: if isTeacher() && isValidTeacherInvite(incoming()) && incoming().email == existing().email && incoming().createdAt == existing().createdAt;
+      allow delete: if isTeacher();
+    }
+
+    match /exams/{examId} {
+      allow get: if isTeacher() || (isValidId(examId) && existing().status == 'active');
+      allow list: if isTeacher() || existing().status == 'active';
+      allow create: if isTeacher() && isValidId(examId) && isValidExam(incoming()) && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if isTeacher() && isValidId(examId) && isValidExam(incoming()) && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+      allow delete: if isTeacher() && isValidId(examId);
+
+      match /questions/{questionId} {
+        allow get: if isTeacher() || (isValidId(questionId) && isExamActive(examId));
+        allow list: if isTeacher() || isExamActive(examId);
+        allow create: if isTeacher() && isValidId(examId) && isValidId(questionId) && isValidQuestionPublic(incoming());
+        allow update: if isTeacher() && isValidId(examId) && isValidId(questionId) && isValidQuestionPublic(incoming());
+        allow delete: if isTeacher() && isValidId(examId) && isValidId(questionId);
+      }
+
+      match /answerKeys/{questionId} {
+        allow get, list: if isTeacher();
+        allow create: if isTeacher() && isValidId(examId) && isValidId(questionId) && isValidAnswerKey(incoming());
+        allow update: if isTeacher() && isValidId(examId) && isValidId(questionId) && isValidAnswerKey(incoming());
+        allow delete: if isTeacher() && isValidId(examId) && isValidId(questionId);
+      }
+    }
+
+    match /sessions/{sessionId} {
+      allow get: if isTeacher() || isValidId(sessionId);
+      allow list: if isTeacher();
+      allow create: if isValidId(sessionId)
+        && isValidSessionCreate(incoming())
+        && isExamActive(incoming().examId);
+      allow update: if isValidId(sessionId) && (
+        (
+          isTeacher()
+          && isValidSessionTeacherUpdate(incoming(), existing())
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'kickedAt', 'kickedReason', 'reopenedAt', 'lastActivityAt',
+            'submittedAt', 'score', 'maxScore', 'breakdownByType', 'gradedAt'
+          ])
+        )
+        || (
+          isValidSessionStudentUpdate(incoming(), existing())
+          && isExamActive(existing().examId)
+          && incoming().studentSecret == existing().studentSecret
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'answers', 'currentIndex', 'lastActivityAt', 'status', 'submittedAt'
+          ])
+        )
+      );
+      allow delete: if isTeacher() && isValidId(sessionId);
+
+      match /logs/{logId} {
+        allow get, list: if isTeacher();
+        allow create: if isValidId(sessionId)
+          && isValidId(logId)
+          && isValidActivityLog(incoming())
+          && exists(/databases/$(database)/documents/sessions/$(sessionId))
+          && (
+            isTeacher()
+            || (
+              incoming().actor == 'student'
+              && get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'in_progress'
+              && isExamActive(get(/databases/$(database)/documents/sessions/$(sessionId)).data.examId)
+            )
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

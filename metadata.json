@@ -1,0 +1,6 @@
+{
+  "name": "SAS ONLINE PAI SD NEGERI 003 BATAM KOTA TAHUN PELAJARAN 2026/2027",
+  "description": "Sistem Ujian Online Sumatif Akhir Semester Pendidikan Agama Islam SD Negeri 003 Batam Kota Tahun Pelajaran 2026/2027.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
